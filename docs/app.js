@@ -9,7 +9,7 @@ const STORES = {P:"بنده",O:"العثيم",L:"لولو",D:"الدانوب",B:
 const STORE_ORDER = ["P","O","L","D","B","A","M","R","W","PR","NO","X","S","DK"];
 const SYN = {"فراخ":"دجاج","فرخة":"دجاج","دجاجة":"دجاج","صدور":"دجاج","لحمة":"لحم","مفرومة":"لحم مفروم","بقري":"لحم بقري","عجل":"لحم بقري","ضاني":"لحم غنم","غنم":"لحم غنم","خروف":"لحم غنم","جمل":"حاشي","جمبري":"روبيان","ارز":"رز","أرز":"رز","لبن":"حليب","نيدو":"حليب بودرة","جبنة":"جبن","جبنه":"جبن","قوطة":"طماطم","بندورة":"طماطم","بطاطا":"بطاطس","مية":"مياه","ماء":"مياه","موية":"مياه","بلح":"تمر","غلاية":"كاتل","براد":"كاتل","غساله":"غسالة","ثلاجه":"ثلاجة","فاكهة":"@فواكه وخضار","فواكه":"@فواكه وخضار","خضار":"@فواكه وخضار","لحوم":"@لحوم","اسماك":"@أسماك","أسماك":"@أسماك"};
 
-let OFFERS = [], PRICED = [], IMAGE = [], FLYERS = [], USER = null, PROFILE = null, LAST_RUN = null;
+let OFFERS = [], PRICED = [], IMAGE = [], ALL_FLYERS = [], FLYERS = [], LOADED = false, SEL = [], USER = null, PROFILE = null, LAST_RUN = null;
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const norm = s => String(s||"").trim().toLowerCase().replace(/[إأآ]/g,"ا").replace(/ة\b/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ");
@@ -18,6 +18,29 @@ const nameOf = o => o.name_ar || o.name_en;
 const imgLink = o => o.img ? ` · <a class="pic" href="${esc(o.img)}" target="_blank" rel="noopener">📷 صورة العرض</a>` : "";
 const when = t => t ? new Date(t).toLocaleString("ar-SA",{dateStyle:"medium",timeStyle:"short"}) : "";
 
+let LASTTXT = "—";
+// ===== اختيار المحلات =====
+function applyFilter(){
+  const ok = o => !SEL.length || SEL.includes(o.store);
+  PRICED = OFFERS.filter(x=>x.kind==="priced" && ok(x)); IMAGE = OFFERS.filter(x=>x.kind==="image" && ok(x));
+  FLYERS = ALL_FLYERS.filter(ok);
+  $("meta").textContent = `آخر تحديث: ${LASTTXT} · ${PRICED.length} عرض بسعره + ${IMAGE.length} بالصورة · ${FLYERS.length} مجلة` + (SEL.length ? ` · محلاتي: ${SEL.map(s=>STORES[s]||s).join("، ")}` : "");
+}
+function refreshAll(rerun=true){
+  applyFilter(); renderCats(); renderFlyers();
+  if (rerun) { if ($("q").value.trim()) run(); if ($("sq").value.trim()) $("sq").oninput(); }
+  else { try { const s = localStorage.getItem("needs"); if (s && !$("q").value) { $("q").value = s; run(); } } catch {} }
+}
+function renderStorePicker(){
+  const cnt = {}; OFFERS.forEach(o => cnt[o.store] = (cnt[o.store]||0)+1);
+  const order = [...STORE_ORDER, ...Object.keys(cnt).filter(s=>!STORE_ORDER.includes(s))].filter(s=>cnt[s]);
+  $("storebox").innerHTML = `<label>اشتري من فين؟ <span class="st">(اختار محل أو أكتر، ومفيش اختيار = كل المحلات)</span></label><div class="chips">` +
+    `<button class="chip ${SEL.length?"":"on"}" data-s="*">كل المحلات</button>` + order.map(s=>`<button class="chip ${SEL.includes(s)?"on":""}" data-s="${s}">${STORES[s]||s}</button>`).join("") + `</div>`;
+  $("storebox").onclick = e => { const s = e.target.dataset.s; if (!s) return;
+    if (s === "*") SEL = []; else SEL = SEL.includes(s) ? SEL.filter(x=>x!==s) : [...SEL, s];
+    try { localStorage.setItem("mystores", JSON.stringify(SEL)); } catch {}
+    renderStorePicker(); refreshAll(true); };
+}
 // ===== تحميل البيانات =====
 // Supabase بيرجّع 1000 صف بس في الطلب الواحد، فبنحمّل على دفعات
 async function fetchAllOffers(){
@@ -36,12 +59,15 @@ async function loadData(){
     sb.from("flyers").select("*").order("valid_till").limit(500),
   ]);
   if (e1) { $("meta").textContent = "مش قادر أحمّل العروض دلوقتي، جرب تاني."; return; }
-  OFFERS = o || []; PRICED = OFFERS.filter(x=>x.kind==="priced"); IMAGE = OFFERS.filter(x=>x.kind==="image");
+  OFFERS = o || [];
   const today = new Date(); today.setHours(0,0,0,0);
-  FLYERS = (f||[]).filter(x => new Date(x.valid_till+"T23:59:59") >= today);
+  ALL_FLYERS = (f||[]).filter(x => new Date(x.valid_till+"T23:59:59") >= today);
+  try { SEL = JSON.parse(localStorage.getItem("mystores")||"[]"); } catch { SEL = []; }
+  const have = new Set(OFFERS.map(x=>x.store)); SEL = SEL.filter(s=>have.has(s));
+  applyFilter(); LOADED = true;
   const last = OFFERS.reduce((m,x)=> x.updated_at > m ? x.updated_at : m, "");
-  $("meta").textContent = `آخر تحديث: ${last ? new Date(last).toLocaleDateString("ar-SA",{weekday:"long",day:"numeric",month:"long"}) : "—"} · ${PRICED.length} عرض بسعره + ${IMAGE.length} بالصورة · ${FLYERS.length} مجلة`;
-  renderCats(); renderFlyers();
+  LASTTXT = last ? new Date(last).toLocaleDateString("ar-SA",{weekday:"long",day:"numeric",month:"long"}) : "—";
+  renderStorePicker(); refreshAll(false);
   try { const s = localStorage.getItem("needs"); if (s && !$("q").value) { $("q").value = s; run(); } } catch {}
 }
 
@@ -156,12 +182,21 @@ $("userbtn").onclick = () => showTab("me");
 async function refreshUser(){
   const { data: { user } } = await sb.auth.getUser();
   USER = user; PROFILE = null;
+  $("gate").style.display = USER ? "none" : "flex";
+  document.body.classList.toggle("locked", !USER);
   if (USER) { const { data } = await sb.from("profiles").select("*").eq("id", USER.id).single(); PROFILE = data; }
   $("userbtn").textContent = USER ? "👤 " + ((PROFILE && PROFILE.name) || "حسابي") : "👤 دخول";
   $("tabAdmin").style.display = PROFILE && PROFILE.is_admin ? "" : "none";
   $("cnote").textContent = USER ? "المساعد بيرد من عروض الأسبوع اللي في الموقع." : "سجّل دخول من تاب «حسابي» عشان تستخدم المساعد.";
   renderAccount();
   if (PROFILE && PROFILE.is_admin) loadAdmin();
+  if (USER && !LOADED) loadData();
+  if (!USER) { LOADED = false; OFFERS = []; $("out").innerHTML = ""; }
+}
+function gateInit(){
+  $("gsend").onclick = async () => { const email = $("gem").value.trim(); if (!email) return; $("gsend").disabled = true;
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+    $("gnote").textContent = error ? "حصلت مشكلة: " + error.message : "اتبعت ✓ افتح إيميلك ودوس على اللينك."; $("gsend").disabled = false; };
 }
 function renderAccount(){
   if (!USER) {
@@ -235,4 +270,4 @@ $("sugs").innerHTML = SUGS.map(s=>`<button class="chip">${s}</button>`).join("")
 $("sugs").onclick = e => { if (e.target.classList.contains("chip")) ask(e.target.textContent); };
 
 // ===== تشغيل =====
-loadData(); refreshUser();
+gateInit(); refreshUser();
