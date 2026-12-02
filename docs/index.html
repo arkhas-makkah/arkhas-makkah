@@ -74,10 +74,12 @@ details summary{cursor:pointer;font-weight:600;padding:6px 0}
 .fly img{width:100%;aspect-ratio:495/679;object-fit:cover;display:block}
 .fly div{padding:6px 8px;font-size:13px}
 .userbtn{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;white-space:nowrap;padding:6px 12px;border-radius:999px;font-size:13px}
+#gate{position:fixed;inset:0;background:var(--bg);z-index:99;align-items:center;justify-content:center;padding:20px}.gbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;max-width:380px;width:100%;text-align:center}.gbox h1{font-size:22px;margin:0 0 6px}body.locked header,body.locked nav,body.locked main,body.locked section{display:none!important}
 </style>
 </head>
 <body>
 <div class="wrap">
+<div id="gate" style="display:flex"><div class="gbox"><h1>أرخص عروض مكة 🛒</h1><p>سجّل دخول بإيميلك عشان تشوف العروض.</p><input class="in" id="gem" type="email" placeholder="example@gmail.com" dir="ltr"><button class="go" id="gsend" style="margin-top:10px;width:100%">ابعتلي لينك الدخول</button><div class="st" id="gnote" style="margin-top:8px"></div><div class="st" style="margin-top:6px">هيوصلك إيميل فيه لينك، تدوس عليه وتدخل على طول. من غير باسوورد.</div></div></div>
 <header>
   <div><h1>أرخص عروض مكة 🛒</h1><p id="meta">جاري تحميل العروض…</p></div>
   <button class="userbtn" id="userbtn">👤 دخول</button>
@@ -94,6 +96,7 @@ details summary{cursor:pointer;font-weight:600;padding:6px 0}
 </nav>
 
 <section class="pane on" id="p-plan">
+<div class="box" id="storebox"></div>
 <div class="box">
 <label for="q">اكتب كل احتياجاتك (كل صنف في سطر أو بينهم فاصلة)</label>
 <textarea id="q" placeholder="مثلاً: رز، زيت، فراخ، طماطم، سمك، كاتل"></textarea>
